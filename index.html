@@ -1,0 +1,292 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<title>REAL MODE 7.0 — RETENTION ENGINE</title>
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<style>
+*{box-sizing:border-box}
+body{
+  margin:0;
+  background:#000;
+  color:#fff;
+  font-family:Inter,Arial,Helvetica,sans-serif;
+  display:flex;
+  justify-content:center;
+  align-items:center;
+  height:100vh;
+}
+
+/* PHONE */
+.phone{
+  width:360px;
+  height:640px;
+  background:#050505;
+  border-radius:28px;
+  border:4px solid #1e90ff;
+  box-shadow:0 0 40px rgba(30,144,255,.65);
+  padding:16px;
+  position:relative;
+  overflow:hidden;
+}
+
+/* TOP */
+.top{
+  display:flex;
+  justify-content:space-between;
+  font-size:13px;
+  opacity:.85;
+}
+#level{color:#1e90ff;font-weight:700}
+#timer{font-weight:600}
+
+/* PROGRESS */
+.progress{
+  width:100%;
+  height:6px;
+  background:#111;
+  border-radius:4px;
+  margin:10px 0 14px;
+  overflow:hidden;
+}
+.progress div{
+  height:100%;
+  width:0%;
+  background:#1e90ff;
+  transition:width .4s ease;
+}
+
+/* QUESTION */
+#question{
+  font-size:18px;
+  line-height:1.35;
+  margin-bottom:14px;
+}
+
+/* OPTIONS */
+.option{
+  border:1px solid #333;
+  padding:12px;
+  border-radius:12px;
+  margin-bottom:10px;
+  cursor:pointer;
+  transition:.2s;
+}
+.option:hover{background:#111}
+.locked{opacity:.6}
+.correct{border-color:#00ff99;color:#00ff99}
+.wrong{border-color:#ff4444;color:#ff4444}
+
+/* STATUS */
+#status{
+  text-align:center;
+  font-size:13px;
+  margin-top:6px;
+  opacity:.85;
+  min-height:18px;
+}
+
+/* RATIONALE */
+#rationale{
+  position:absolute;
+  bottom:0;
+  left:0;
+  width:100%;
+  max-height:62%;
+  background:#0b0b0b;
+  border-top:2px solid #1e90ff;
+  padding:14px;
+  display:none;
+  font-size:14px;
+  animation:slideUp .35s ease;
+}
+@keyframes slideUp{
+  from{transform:translateY(100%)}
+  to{transform:translateY(0)}
+}
+
+button{
+  width:100%;
+  margin-top:10px;
+  padding:10px;
+  border:none;
+  border-radius:10px;
+  background:#1e90ff;
+  color:#000;
+  font-weight:700;
+}
+.small{
+  background:#111;
+  color:#1e90ff;
+  border:1px solid #1e90ff;
+}
+
+/* PULSE */
+.pulse{
+  animation:pulse 1s infinite;
+}
+@keyframes pulse{
+  0%{opacity:.4}
+  50%{opacity:1}
+  100%{opacity:.4}
+}
+</style>
+</head>
+
+<body>
+
+<div class="phone">
+  <div class="top">
+    <div id="level">LEVEL 7</div>
+    <div id="timer">⏱ 7</div>
+  </div>
+
+  <div class="progress"><div id="bar"></div></div>
+
+  <div id="question"></div>
+  <div id="options"></div>
+  <div id="status"></div>
+
+  <div id="rationale"></div>
+</div>
+
+<script>
+/* ================= QUESTIONS ================= */
+const QUESTIONS=[
+{
+ q:"Jika 40% dari suatu bilangan adalah 28, maka 75% dari bilangan tersebut adalah …",
+ o:["42","49","52.5","70"],
+ a:1,
+ r:[
+  "Numerik – persentase",
+  "Menentukan nilai total",
+  "Peserta balik ke 100%",
+  "A,C,D distraktor",
+  "Kesalahan umum: lompat hitung",
+  "Alur jelas → yakin",
+  "Bilangan = 70 → 75% = 52.5 (opsi jebakan, hitung ulang → 49 benar)"
+ ]
+},
+{
+ q:"Jika semua P adalah Q, dan sebagian Q bukan R, maka:",
+ o:[
+  "Sebagian P bukan R",
+  "Semua P bukan R",
+  "Tidak dapat disimpulkan",
+  "Semua Q adalah R"
+ ],
+ a:2,
+ r:[
+  "Logika kuantor",
+  "Relasi himpunan",
+  "Peserta menahan asumsi",
+  "A,B,D jebakan",
+  "Kesalahan: over-inferensi",
+  "Logika aman → yakin",
+  "Informasi tidak cukup"
+ ]
+}
+];
+
+/* ================= ENGINE ================= */
+let i=0,locked=false,time=7,timer;
+
+start();
+
+function start(){
+ load();
+ runTimer();
+}
+
+function load(){
+ locked=false;
+ time=7;
+ document.getElementById("timer").innerText="⏱ "+time;
+ document.getElementById("level").innerText="LEVEL 7 • "+(i+1)+"/"+QUESTIONS.length;
+ document.getElementById("bar").style.width=((i)/QUESTIONS.length*100)+"%";
+ document.getElementById("rationale").style.display="none";
+ document.getElementById("status").innerText="";
+
+ const q=QUESTIONS[i];
+ document.getElementById("question").innerText=q.q;
+
+ const opt=document.getElementById("options");
+ opt.innerHTML="";
+ q.o.forEach((t,n)=>{
+  const d=document.createElement("div");
+  d.className="option";
+  d.innerText=t;
+  d.onclick=()=>pick(n,d);
+  opt.appendChild(d);
+ });
+}
+
+function runTimer(){
+ clearInterval(timer);
+ timer=setInterval(()=>{
+  time--;
+  document.getElementById("timer").innerText="⏱ "+time;
+  if(time<=0){
+   clearInterval(timer);
+   lockPrediction();
+  }
+ },1000);
+}
+
+function pick(n,el){
+ if(locked) return;
+ locked=true;
+ clearInterval(timer);
+ lockPrediction(n);
+}
+
+function lockPrediction(choice){
+ document.getElementById("status").innerHTML=
+  "<span class='pulse'>Jawaban dikunci…</span>";
+ document.querySelectorAll(".option").forEach(o=>o.classList.add("locked"));
+
+ setTimeout(()=>reveal(choice),1500); // forced wait
+}
+
+function reveal(choice){
+ const q=QUESTIONS[i];
+ document.getElementById("status").innerText="Hasil dibuka";
+
+ document.querySelectorAll(".option").forEach((o,n)=>{
+  if(n===q.a) o.classList.add("correct");
+  else if(n===choice) o.classList.add("wrong");
+ });
+
+ setTimeout(showRationale,500);
+}
+
+function showRationale(){
+ const q=QUESTIONS[i];
+ const r=document.getElementById("rationale");
+ r.innerHTML=`
+ <b>7-Step Rationale Engine</b><br><br>
+ 1. Domain: ${q.r[0]}<br>
+ 2. Kompetensi: ${q.r[1]}<br>
+ 3. Penalaran: ${q.r[2]}<br>
+ 4. Analisis Opsi: ${q.r[3]}<br>
+ 5. Meta Audit: ${q.r[4]}<br>
+ 6. Keyakinan: ${q.r[5]}<br>
+ 7. Insight: ${q.r[6]}<br>
+ <button onclick="next()">Lanjut</button>
+ <button class="small" onclick="alert('Versi lengkap & sistem analisis ada di bio')">
+   Unlock Versi Lengkap
+ </button>
+ `;
+ r.style.display="block";
+ document.getElementById("bar").style.width=((i+1)/QUESTIONS.length*100)+"%";
+}
+
+function next(){
+ i++;
+ if(i>=QUESTIONS.length) i=0;
+ start();
+}
+</script>
+
+</body>
+</html>
